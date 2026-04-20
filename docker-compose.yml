@@ -1,0 +1,140 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: gitmcp-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: gitmcp_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gitmcp-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: gitmcp-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gitmcp-network
+
+  # Database Migration Service (runs migrations then exits)
+  migrate:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: gitmcp-migrate
+    environment:
+      DEBUG: "false"
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/gitmcp_db
+      REDIS_URL: redis://redis:6379/0
+      LOG_LEVEL: INFO
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "cd /app &&
+             python -c 'from core.database import init_db; import asyncio; asyncio.run(init_db())' &&
+             echo 'Database initialized successfully'"
+    networks:
+      - gitmcp-network
+
+  # API Server (depends on migration)
+  api:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: gitmcp-api
+    ports:
+      - "3000:3000"
+    environment:
+      DEBUG: "true"
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/gitmcp_db
+      REDIS_URL: redis://redis:6379/0
+      NGROK_ENABLED: "false"
+      DEPLOYMENT_TYPE: docker
+      LOG_LEVEL: DEBUG
+      PYTHONUNBUFFERED: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./app:/app
+    command: python -m uvicorn api.main:app --host 0.0.0.0 --port 3000 --reload
+    networks:
+      - gitmcp-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Optional: pgAdmin for database management
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: gitmcp-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@gitmcp.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    networks:
+      - gitmcp-network
+    profiles:
+      - dev
+
+  # Optional: Redis Commander for cache management
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: gitmcp-redis-commander
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+    networks:
+      - gitmcp-network
+    profiles:
+      - dev
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  gitmcp-network:
+    driver: bridge

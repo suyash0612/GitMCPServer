@@ -1,0 +1,33 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    curl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
+COPY app/requirements.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY app/ .
+
+# Create non-root user
+RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+USER appuser
+
+# Environment variables (will be provided at runtime)
+ENV SERVER_ID=""
+ENV SESSION_ID=""
+ENV REPO_URL=""
+ENV API_KEY=""
+
+# MCP server runs via stdio (stdin/stdout)
+# The API gateway communicates with this via subprocess
+CMD ["python", "mcp_github_server.py"]

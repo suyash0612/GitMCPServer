@@ -1,0 +1,16 @@
+{
+  "repo_url": "https://github.com/BasedHardware/omi",
+  "repo_id": "6c931e814462",
+  "api_key": "gitmcp_a0f0aef0259e40549af62eee0d79e06c_610403047b6f2358",
+  "platform": "copilot-studio",
+  "config": {
+    "name": "GitHub Repo: 6c931e814462",
+    "description": "Question answering server for GitHub repository",
+    "config": {
+      "api_key": "gitmcp_a0f0aef0259e40549af62eee0d79e06c_610403047b6f2358",
+      "repo_id": "6c931e814462",
+      "endpoint": "http://localhost:3000/mcp?repo_id=6c931e814462&api_key=gitmcp_a0f0aef0259e40549af62eee0d79e06c_610403047b6f2358"
+    }
+  },
+  "instructions": "\n## Setup for Microsoft Copilot Studio\n\n1. Create a new Plugin\n2. Set the following configuration:\n   - Name: GitHub 6c931e814462\n   - API Key: gitmcp_a0f0aef0259e40549af62eee0d79e06c_610403047b6f2358\n   - Endpoint: localhost:3000 (or your deployment)\n\n3. Add Action - \"Ask Repository Question\"\n4. Test the connection\n\nYour repo is now available to Copilot Studio!\n"
+}
